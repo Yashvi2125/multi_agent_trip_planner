@@ -2,7 +2,81 @@
 
 A full-stack collaborative travel planning application: shared group chat, AI preference extraction, conflict detection with automated compromises, day-by-day AI itineraries, real-time budget arithmetic, and collaborative checklists.
 
-Built with **React 18 + TypeScript + Vite + Tailwind CSS** (Frontend) and **FastAPI + SQLAlchemy + Google Gemini + AutoGen** (Backend).
+Built with **React 18 + TypeScript + Vite + Tailwind CSS** (Frontend) and **FastAPI + SQLAlchemy + AutoGen + Qwen + Google Gemini** (Backend).
+
+- **Live Web Application:** [https://tripmate-web-ibf7.onrender.com](https://tripmate-web-ibf7.onrender.com)
+- **Telegram Bot:** [@Tripmate_planner_bot](https://t.me/Tripmate_planner_bot)
+
+---
+
+## 🎯 Project Overview
+
+Group trip planning often involves scattered conversations, conflicting budgets and preferences, manual expense calculations, and disconnected travel information. MileMates AI brings these together in one collaborative platform.
+
+Its channel-agnostic architecture allows members to plan through the Web Dashboard or Telegram using the same backend, AI core, and shared trip state.
+
+---
+
+## ✨ Key Features
+
+- **Collaborative Planning:** Create or join trips using unique invite codes and communicate through shared Web and Telegram chat.
+- **AI Preference Extraction:** Convert natural conversations into structured travel preferences.
+- **Conflict Resolution:** Detect conflicting preferences, suggest compromises, and let members vote.
+- **Multi-Agent Itineraries:** Generate versioned day-by-day plans grounded in live destination research.
+- **Single-Day Swap:** Regenerate an individual day without changing the remaining itinerary.
+- **Budget Engine:** Calculate estimated totals, per-person shares, and budget variance using deterministic arithmetic.
+- **Interactive Maps & Weather:** Display geocoded itinerary stops and destination forecasts.
+- **Catch Me Up:** Generate AI summaries of missed group conversations.
+- **Collaborative Checklists:** Manage shared tasks and assignees.
+- **Telegram Integration:** Synchronize conversations and publish shareable Telegraph itineraries.
+
+---
+
+## 🛠️ Tech Stack
+
+| Category | Technologies |
+|---|---|
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS |
+| **Data Fetching & Caching** | TanStack Query |
+| **Backend** | Python, FastAPI, REST APIs, WebSockets |
+| **ORM & Migrations** | SQLAlchemy 2, Alembic |
+| **Multi-Agent Framework** | Microsoft AutoGen 0.4 (`RoundRobinGroupChat`) |
+| **Conversational Agent** | Google Agent Development Kit (ADK) |
+| **Open-Weight LLMs** | Qwen 2.5 32B via Groq (cloud), Qwen2.5-3B-Instruct via Ollama (local) |
+| **LLM Failover** | Google Gemini |
+| **AI Orchestration** | Central AI gateway, priority queue, cooldowns, concurrency limits |
+| **Database** | Supabase PostgreSQL (production), SQLite (local development) |
+| **Authentication** | Argon2id, server-side sessions, HTTP-only SameSite cookies |
+| **Live Research** | Tavily API |
+| **Maps** | Leaflet, OpenStreetMap |
+| **Geocoding** | Nominatim, Photon, Open-Meteo Geocoding |
+| **Weather** | Open-Meteo, WeatherAPI |
+| **Budget Calculation** | Python `Decimal`, regex extraction, `ROUND_HALF_UP` |
+| **Messaging & Publishing** | Telegram Bot API, Telegraph |
+| **Containerization** | Docker, Docker Compose |
+| **Cloud Deployment** | Render (Docker backend + static frontend), Supabase |
+| **Testing** | Pytest, isolated test databases |
+| **Version Control** | Git, GitHub |
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    W[React Web Dashboard] <-->|REST / WebSocket| B[FastAPI Backend]
+    T[Telegram Group Bot] <-->|Webhook / Message Relay| B
+    B <--> D[(Supabase PostgreSQL)]
+    B <--> A[Shared AI Core / Gateway]
+    A --> P[Preference Extraction]
+    A --> C[Conflict Resolution]
+    A --> I[AutoGen Planner + Researcher]
+    B --> U[Deterministic Budget Engine]
+    I --> R[Tavily Live Research]
+    B --> M[Maps and Weather APIs]
+```
+
+Both interfaces share the same trip data and planning logic. The five functional components are preference extraction, conflict resolution, itinerary planning, budget, and research. The itinerary engine specifically uses two AutoGen conversational agents; budget arithmetic is implemented in Python rather than delegated to an LLM.
 
 ---
 
@@ -138,9 +212,11 @@ MileMates AI includes a dual-interface architecture: members of the **SAME trip*
 | `/start` | Welcome overview. With deep-link (`/start <CODE>`), instantly joins that trip. |
 | `/newtrip <destination>` | Creates a new trip, generates a Trip Code, and binds the Telegram group. |
 | `/jointrip <CODE>` | Connects this Telegram group to an existing trip (e.g. created on the web). |
+| `/link <CODE>` | Links Telegram to MileMates using a code (see bot command help for the applicable context). |
 | `/plan [notes]` | Triggers the collaborative multi-agent workflow (Planner + Researcher). |
 | `/itinerary` | Displays the latest itinerary, Telegraph article link, and web buttons. |
 | `/budget` | Computes estimated costs and per-person breakdown. |
+| `/catchup` | Generates an AI summary of missed group conversations. |
 | `/status` | Overview of collected member preferences, open conflicts, and readiness. |
 | `/members` | Lists all group members (with indicators for Web vs Telegram). |
 | `/weblink` | Direct link to view and edit the trip in the Web Dashboard. |
@@ -246,14 +322,119 @@ The test runner includes an automated hard guard (`tests/db_guard.py`):
 
 ---
 
+## 🧠 AI Gateway & Open-Weight Models
+
+The centralized AI gateway routes requests for itinerary generation, single-day swaps, preference extraction, conflict compromises, Telegram advisor, and Catch Me Up.
+
+| Execution Path | Model / Provider |
+|---|---|
+| Cloud primary | Qwen 2.5 32B via Groq (OpenAI-compatible API) |
+| Local inference | Qwen2.5-3B-Instruct via Ollama |
+| Gemini failover | `gemini-3.5-flash-lite` |
+| Additional Gemini failover | `gemini-3.1-flash-lite` |
+
+- Automatic model failover when a provider is unavailable.
+- Cooldowns following HTTP 429 or 503 responses.
+- Concurrency limits and priority scheduling for interactive requests over background tasks.
+
+---
+
+## 🤖 Multi-Agent Itinerary Engine
+
+1. Tavily retrieves live destination information.
+2. AutoGen `RoundRobinGroupChat` coordinates the `Travel_Planner` and `Researcher` agents.
+3. Agents take turns until the planner emits the termination word.
+4. The itinerary parser converts the final response into structured JSON containing day-wise activities, costs, and tips.
+5. A new itinerary version is saved and broadcast to members via WebSocket.
+
+### 🔄 Single-Day Swap
+
+- Regenerate only the selected day using the dedicated `DAY_SWAP_SYSTEM` prompt.
+- Endpoint: `POST /api/trips/{trip_id}/itinerary/{version}/days/{day_number}/swap`.
+- SQLAlchemy `flag_modified` ensures in-place changes to the JSON days column are persisted.
+- TanStack Query invalidates itinerary, budget, and research caches to refresh the dashboard.
+
+---
+
+## ⚖️ Conflict Detection & Group Voting
+
+1. **Detect:** Deterministic rules identify budget disparities, date overlap issues, travel pace differences, and dietary needs.
+2. **Suggest:** AI generates possible compromises.
+3. **Vote:** Members vote on compromises; accepted compromises inform the next itinerary prompt.
+
+Analysis is triggered when two or more members share preferences or when users request re-analysis. An MD5 state hash helps avoid redundant analysis when preferences have not changed.
+
+---
+
+## 💰 Zero-LLM-Math Budget Engine
+
+The LLM proposes itinerary prices, while Python performs the calculations. Regex extracts amounts and currency information, and each cost is tagged with its cost basis:
+
+- Group total
+- Per person
+- Per person per day
+- Per night for the group
+
+Python `Decimal` with `ROUND_HALF_UP` calculates estimated totals, per-person shares, and variance against the target budget. This avoids LLM arithmetic errors; the accuracy of the estimates still depends on the input prices.
+
+---
+
+## 🗺️ Destination-Agnostic Maps & Weather
+
+### Map Pipeline
+
+1. Extract up to approximately 12–15 landmark stops from the itinerary.
+2. Geocode using Nominatim, Photon, and Open-Meteo as a fallback chain.
+3. Apply a Haversine distance check to reject geographically distant matches.
+4. Cache coordinates in the itinerary JSON stored in PostgreSQL.
+5. Render markers using Leaflet and OpenStreetMap.
+
+### Weather Pipeline
+
+- Use the destination and itinerary dates to request forecasts.
+- Open-Meteo provides forecasts within its 16-day forecast window.
+- WeatherAPI acts as a fallback when needed.
+
+---
+
+## 🗄️ Database Schema & Security
+
+| Core Entity | Purpose |
+|---|---|
+| `User` | User accounts and Telegram identity links |
+| `Trip` | Trip details, invite code, Telegram group chat ID |
+| `TripMember` | Trip membership |
+| `Preference` | Budget, dates, interests, and other travel preferences |
+| `Itinerary` | Versioned JSON itinerary days |
+| `Conflict` | Detected conflicts and compromise votes |
+| `Message` | Web and Telegram chat history |
+| `ChecklistItem` | Collaborative tasks and assignees |
+
+### 🔐 Security
+
+- Argon2id password hashing.
+- Server-side sessions with HTTP-only SameSite cookies.
+- Telegram webhook secret-token verification.
+- Sensitive configuration stored in environment variables.
+- Alembic migrations on production startup.
+- Isolated test databases and database safety guards.
+
+---
+
 ## 🧩 Key Architecture
 
 | Module | Purpose |
 |---|---|
-| `agents/` | AutoGen Planner and Researcher travel team |
-| `server/routers/auth.py` | Secure Argon2 authentication, sessions, registration |
-| `server/routers/conflicts.py` | AI conflict resolution engine & multi-user compromise generator |
-| `server/routers/merge_preferences.py` | Standalone JSON preference-merging API |
-| `server/services/conflicts.py` | Day-by-day scheduling & preference contradiction detection rules |
-| `server/ai/client.py` | Google GenAI SDK integration with Gemini 3.1 Flash Lite |
-| `frontend/src/` | React 18, Tailwind CSS, TanStack Query, Leaflet maps |
+| `teams/travel_team.py` | AutoGen `RoundRobinGroupChat` Planner and Researcher travel team |
+| `server/ai/gateway.py` | Central AI gateway with priority queue, cooldowns, and model failover |
+| `server/ai/client.py` | Multi-provider LLM client (Groq Qwen, Google Gemini, local Ollama) |
+| `server/routers/auth.py` | Secure Argon2id authentication, server-side sessions, registration |
+| `server/routers/preferences.py` | Member preferences and AI-extracted preference suggestions |
+| `server/routers/conflicts.py` | AI conflict resolution engine & multi-user compromise voting |
+| `server/services/conflicts.py` | Deterministic preference contradiction detection rules |
+| `server/services/budget.py` | Zero-LLM-math budget engine using Python `Decimal` arithmetic |
+| `server/services/research.py` | Tavily live search, geocoding fallback chain, Haversine check, weather |
+| `server/telegram/` | Telegram webhook handler, Google ADK advisor, and Telegraph publisher |
+| `frontend/src/` | React 18, TypeScript, Tailwind CSS, TanStack Query, Leaflet maps |
+
+---
