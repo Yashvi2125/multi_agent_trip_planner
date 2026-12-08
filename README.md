@@ -63,17 +63,17 @@ Its channel-agnostic architecture allows members to plan through the Web Dashboa
 ## 🏗️ System Architecture
 
 ```mermaid
-flowchart TD
-    W[React Web Dashboard] <-->|REST / WebSocket| B[FastAPI Backend]
-    T[Telegram Group Bot] <-->|Webhook / Message Relay| B
-    B <--> D[(Supabase PostgreSQL)]
-    B <--> A[Shared AI Core / Gateway]
-    A --> P[Preference Extraction]
-    A --> C[Conflict Resolution]
-    A --> I[AutoGen Planner + Researcher]
-    B --> U[Deterministic Budget Engine]
-    I --> R[Tavily Live Research]
-    B --> M[Maps and Weather APIs]
+graph TD
+    W["React Web Dashboard"] <-->|REST and WebSocket| B["FastAPI Backend"]
+    T["Telegram Group Bot"] <-->|Webhook and Message Relay| B
+    B <--> D["Supabase PostgreSQL"]
+    B <--> A["Shared AI Core and Gateway"]
+    A --> P["Preference Extraction"]
+    A --> C["Conflict Resolution"]
+    A --> I["AutoGen Planner and Researcher"]
+    B --> U["Deterministic Budget Engine"]
+    I --> R["Tavily Live Research"]
+    B --> M["Maps and Weather APIs"]
 ```
 
 Both interfaces share the same trip data and planning logic. The five functional components are preference extraction, conflict resolution, itinerary planning, budget, and research. The itinerary engine specifically uses two AutoGen conversational agents; budget arithmetic is implemented in Python rather than delegated to an LLM.
