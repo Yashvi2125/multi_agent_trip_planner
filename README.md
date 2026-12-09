@@ -9,6 +9,17 @@ Built with **React 18 + TypeScript + Vite + Tailwind CSS** (Frontend) and **Fast
 
 ---
 
+### 👥 Group Members
+
+| Sr. No. | Student Name | Enrolment Number |
+| :---: | :--- | :--- |
+| 1 | Yashvi Purohit (Team Lead) | 2301441021 |
+| 2 | Bhakti Panchal | 2301441013 |
+| 3 | Tanish Patel | 2301441019 |
+| 4 | Rohan Soni | 2301441026 |
+
+---
+
 ## 🎯 Project Overview
 
 Group trip planning often involves scattered conversations, conflicting budgets and preferences, manual expense calculations, and disconnected travel information. MileMates AI brings these together in one collaborative platform.
